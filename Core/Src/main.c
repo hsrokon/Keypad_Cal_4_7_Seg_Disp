@@ -47,8 +47,23 @@ UART_HandleTypeDef huart1;
 
 GPIO_TypeDef* rowPorts[4] = {GPIOB,GPIOB,GPIOB,GPIOB};
 uint16_t rowPins[4] = {GPIO_PIN_3,GPIO_PIN_4,GPIO_PIN_5,GPIO_PIN_6};
+
 GPIO_TypeDef* colPorts[4] = {GPIOB,GPIOB,GPIOB,GPIOB};
 uint16_t colPins[4] = {GPIO_PIN_12,GPIO_PIN_13,GPIO_PIN_14,GPIO_PIN_15};
+
+// Keypad scan index (0..15) in row/column order:
+//Row 0: 1,  	2, 	 3,		A(+)
+//Row 1: 4,  	5, 	 6,		B(-)
+//Row 2: 7,  	8, 	 9, 	C(*/x)
+//Row 3:*/Clear,0, 	 #(=),	D(/)
+
+uint8_t Hex_Val[]={
+		0x06, 0x5B, 0x4F, 0x46,
+		0x66, 0x6D, 0x7D, 0x40,
+		0x07, 0x7F, 0x6F, 0x76,
+		0x39, 0x3F, 0x48, 0x52};
+
+int16_t Updated_Number = 0;
 
 /* USER CODE END PV */
 
@@ -62,6 +77,7 @@ static void MX_USART1_UART_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+
 uint8_t Scan_Keypad(void){
 	for(int col=0; col<4; col++){
 		//Setting current column low
@@ -83,6 +99,21 @@ uint8_t Scan_Keypad(void){
 	}
 	return 'F'; // No key pressed
 }
+
+//Displaying in 4-7 Segment Displays
+void Number_Display(int16_t number_to_display){
+
+}
+
+void Number_Handler(int8_t current_pressed){
+	int c=0;
+	if(c<4){
+		Updated_Number = Number_On_Display * 10 + current_pressed;
+	}
+	c++;
+	Number_Display(Updated_Number);
+}
+
 /* USER CODE END 0 */
 
 /**
@@ -102,6 +133,8 @@ int main(void)
   HAL_Init();
 
   /* USER CODE BEGIN Init */
+
+  volatile uint16_t Num_Input=0;
 
   /* USER CODE END Init */
 
@@ -125,8 +158,10 @@ int main(void)
   {
 	  uint8_t key = Scan_Keypad();
 	  if(key !='F'){
-		  sprintf((char *)MSG, "Pressed Button Position: %d\r\n", key);
-		  HAL_UART_Transmit(&huart1, (uint8_t*)MSG, strlen((char *)MSG), 100);
+//		  sprintf((char *)MSG, "Pressed Button Position: %d\r\n", key);
+//		  HAL_UART_Transmit(&huart1, (uint8_t*)MSG, strlen((char *)MSG), 100);
+
+		  Number_Handler(key);
 	  }
     /* USER CODE END WHILE */
 
