@@ -44,26 +44,62 @@
 UART_HandleTypeDef huart1;
 
 /* USER CODE BEGIN PV */
-
+// For Keypad 4x4
 GPIO_TypeDef* rowPorts[4] = {GPIOB,GPIOB,GPIOB,GPIOB};
 uint16_t rowPins[4] = {GPIO_PIN_3,GPIO_PIN_4,GPIO_PIN_5,GPIO_PIN_6};
 
 GPIO_TypeDef* colPorts[4] = {GPIOB,GPIOB,GPIOB,GPIOB};
 uint16_t colPins[4] = {GPIO_PIN_12,GPIO_PIN_13,GPIO_PIN_14,GPIO_PIN_15};
 
+//For 4 Digit 7 Segment Display
+GPIO_TypeDef* segPorts[8] = {GPIOA,GPIOA,GPIOA,GPIOA,GPIOA,GPIOA,GPIOA,GPIOA};
+uint16_t segPins[8] = {GPIO_PIN_0,GPIO_PIN_1,GPIO_PIN_2,GPIO_PIN_3,GPIO_PIN_4,GPIO_PIN_5,GPIO_PIN_6,GPIO_PIN_7};
+
+GPIO_TypeDef* digitPorts[4] = {GPIOB,GPIOB,GPIOB,GPIOB};
+uint16_t digitPins[4] = {GPIO_PIN_0,GPIO_PIN_1,GPIO_PIN_10,GPIO_PIN_11};
+
+uint8_t Digits[4]; //left most 3,2,1,0 right most
+
 // Keypad scan index (0..15) in row/column order:
 //Row 0: 1,  	2, 	 3,		A(+)
 //Row 1: 4,  	5, 	 6,		B(-)
 //Row 2: 7,  	8, 	 9, 	C(*/x)
-//Row 3:*/Clear,0, 	 #(=),	D(/)
+//Row 3:*/Clear,0, 	 #(=),	D(/), 	null
 
-uint8_t Hex_Val[]={
-		0x06, 0x5B, 0x4F, 0x46,
-		0x66, 0x6D, 0x7D, 0x40,
-		0x07, 0x7F, 0x6F, 0x76,
-		0x39, 0x3F, 0x48, 0x52};
+//uint8_t Hex_Val[]={
+//		0x06, 0x5B, 0x4F, 0x46,
+//		0x66, 0x6D, 0x7D, 0x40,
+//		0x07, 0x7F, 0x6F, 0x76,
+//		0x39, 0x3F, 0x48, 0x52, 0x00};
+					//	  0 	1	   2	3	  4		 5	   6	 7	   8	 9	 10/blank
+uint8_t Digit_Hex[11] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F, 0x00};
+
+#define BLANK_DIGIT 0x00
+#define SEG_PLUS 	0x46
+#define SEG_MINUS 	0x40
+#define SEG_MUL 	0x76
+#define SEG_DIV 	0x52
+#define SEG_EQ 		0x48
+#define SEG_D 		0x5E // d = Display
+#define SEG_L 		0x38 // L = Limit
+#define SEG_C 		0x39 // C = Crossed
+
+// Calculation Part
+#define OP_ADD (-1) // OP=Operator
+#define OP_SUB (-2)
+#define OP_MUL (-3)
+#define OP_DIV (-4)
+#define EQ_KEY (-5) // Equation key
+#define CLR_KEY (-6) //Clear key
+
+int8_t Cal_Val[16]={ // For calculation
+		1, 		 2, 	3, 		OP_ADD,
+		4, 		 5, 	6, 		OP_SUB,
+		7, 		 8, 	9, 		OP_MUL,
+		CLR_KEY, 0, 	EQ_KEY, OP_DIV};
 
 int16_t Updated_Number = 0;
+
 
 /* USER CODE END PV */
 
@@ -103,6 +139,31 @@ uint8_t Scan_Keypad(void){
 //Displaying in 4-7 Segment Displays
 void Number_Display(int16_t number_to_display){
 
+	for(int l=0; l<4; l++){
+		Digits[l]=16;//0x00 to display nothing at first
+	}
+
+	//Digit separation
+	int m=0;
+	while(number_to_display>0){
+		Digits[m] = number_to_display % 10; //Separating by 1 digit and keeping them from left to right on digits
+		number_to_display = number_to_display/10; // Shrinking the number
+		m++;
+	}
+
+	//Displaying the number
+	for(int n=0; n<4; n++){ // Add the common pin configuration here, idk how to add it
+		if(Digits[n]>0 && Digits[n]<4){
+			Hex_Val[Digits[n]];
+		} else if(Digits[n]>4 && Digits[n]<7){
+			Hex_Val[Digits[n]+1];//So it skips A
+		} else if(Digits[n]>7 && Digits[n]<10){
+			Hex_Val[Digits[n]+2];//So it skips B
+		} else if(Digits[n]==0){
+			Hex_Val[Digits[n]+4]; // So it skips C & *
+		}
+
+	}
 }
 
 void Number_Handler(int8_t current_pressed){
@@ -256,14 +317,30 @@ static void MX_GPIO_Init(void)
 
   /* GPIO Ports Clock Enable */
   __HAL_RCC_GPIOD_CLK_ENABLE();
-  __HAL_RCC_GPIOB_CLK_ENABLE();
   __HAL_RCC_GPIOA_CLK_ENABLE();
+  __HAL_RCC_GPIOB_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_12|GPIO_PIN_13|GPIO_PIN_14|GPIO_PIN_15, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOA, GPIO_PIN_0|GPIO_PIN_1|GPIO_PIN_2|GPIO_PIN_3
+                          |GPIO_PIN_4|GPIO_PIN_5|GPIO_PIN_6|GPIO_PIN_7, GPIO_PIN_RESET);
 
-  /*Configure GPIO pins : PB12 PB13 PB14 PB15 */
-  GPIO_InitStruct.Pin = GPIO_PIN_12|GPIO_PIN_13|GPIO_PIN_14|GPIO_PIN_15;
+  /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_0|GPIO_PIN_1|GPIO_PIN_10|GPIO_PIN_11
+                          |GPIO_PIN_12|GPIO_PIN_13|GPIO_PIN_14|GPIO_PIN_15, GPIO_PIN_RESET);
+
+  /*Configure GPIO pins : PA0 PA1 PA2 PA3
+                           PA4 PA5 PA6 PA7 */
+  GPIO_InitStruct.Pin = GPIO_PIN_0|GPIO_PIN_1|GPIO_PIN_2|GPIO_PIN_3
+                          |GPIO_PIN_4|GPIO_PIN_5|GPIO_PIN_6|GPIO_PIN_7;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+
+  /*Configure GPIO pins : PB0 PB1 PB10 PB11
+                           PB12 PB13 PB14 PB15 */
+  GPIO_InitStruct.Pin = GPIO_PIN_0|GPIO_PIN_1|GPIO_PIN_10|GPIO_PIN_11
+                          |GPIO_PIN_12|GPIO_PIN_13|GPIO_PIN_14|GPIO_PIN_15;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
