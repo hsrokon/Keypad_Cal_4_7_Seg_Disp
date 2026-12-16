@@ -98,7 +98,10 @@ int8_t Cal_Val[16]={ // For calculation
 		7, 		 8, 	9, 		OP_MUL,
 		CLR_KEY, 0, 	EQ_KEY, OP_DIV};
 
-int16_t Updated_Number = 0;
+int16_t Updated_Number = 0; //........................................................
+
+uint8_t Disp_Number[4] = {BLANK_DIGIT, BLANK_DIGIT, BLANK_DIGIT, BLANK_DIGIT}; // Array full of blank digit initially, from 0-3rd position
+
 
 
 /* USER CODE END PV */
@@ -139,31 +142,12 @@ uint8_t Scan_Keypad(void){
 //Displaying in 4-7 Segment Displays
 void Number_Display(int16_t number_to_display){
 
-	for(int l=0; l<4; l++){
-		Digits[l]=16;//0x00 to display nothing at first
+	if(number_to_display > 9999){
+		Show_DLC(); // Number bigger than 4 digit, will show display limit crossed
+		return;
 	}
 
-	//Digit separation
-	int m=0;
-	while(number_to_display>0){
-		Digits[m] = number_to_display % 10; //Separating by 1 digit and keeping them from left to right on digits
-		number_to_display = number_to_display/10; // Shrinking the number
-		m++;
-	}
-
-	//Displaying the number
-	for(int n=0; n<4; n++){ // Add the common pin configuration here, idk how to add it
-		if(Digits[n]>0 && Digits[n]<4){
-			Hex_Val[Digits[n]];
-		} else if(Digits[n]>4 && Digits[n]<7){
-			Hex_Val[Digits[n]+1];//So it skips A
-		} else if(Digits[n]>7 && Digits[n]<10){
-			Hex_Val[Digits[n]+2];//So it skips B
-		} else if(Digits[n]==0){
-			Hex_Val[Digits[n]+4]; // So it skips C & *
-		}
-
-	}
+	Disp_Number[0] = (number_to_display>1000) ? Digit_Hex[(number_to_display/1000)] % 10 : BLANK_DIGIT; // For left most digit
 }
 
 void Number_Handler(int8_t current_pressed){
@@ -173,6 +157,28 @@ void Number_Handler(int8_t current_pressed){
 	}
 	c++;
 	Number_Display(Updated_Number);
+}
+
+//..................................................................................
+
+void Set_All_Blank(void){//Setting all blank
+	for(int i=0; i<4; i++){
+		Disp_Number[i] = BLANK_DIGIT;
+	}
+}
+
+void Show_Symbol_Right(uint8_t Sym){
+	for(int i=0; i<3; i++){
+		Disp_Number[i] = BLANK_DIGIT;
+	}
+	Disp_Number[3] = Sym;//Only showing the Symbol on the right
+}
+
+void Show_DLC(void){
+	Disp_Number[0] = SEG_D; // Digit
+	Disp_Number[1] = SEG_L; // Limit
+	Disp_Number[2] = SEG_C; // Crossed
+	Disp_Number[3] = BLANK_DIGIT;
 }
 
 /* USER CODE END 0 */
