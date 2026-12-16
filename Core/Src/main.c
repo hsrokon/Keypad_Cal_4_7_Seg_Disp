@@ -98,8 +98,6 @@ int8_t Cal_Val[16]={ // For calculation
 		7, 		 8, 	9, 		OP_MUL,
 		CLR_KEY, 0, 	EQ_KEY, OP_DIV};
 
-int16_t Updated_Number = 0; //........................................................
-
 uint8_t Disp_Number[4] = {BLANK_DIGIT, BLANK_DIGIT, BLANK_DIGIT, BLANK_DIGIT}; // Array full of blank digit initially, from 0-3rd position
 
 
@@ -139,28 +137,7 @@ uint8_t Scan_Keypad(void){
 	return 'F'; // No key pressed
 }
 
-//Displaying in 4-7 Segment Displays
-void Number_Display(int16_t number_to_display){
-
-	if(number_to_display > 9999){
-		Show_DLC(); // Number bigger than 4 digit, will show display limit crossed
-		return;
-	}
-
-	Disp_Number[0] = (number_to_display>1000) ? Digit_Hex[(number_to_display/1000)] % 10 : BLANK_DIGIT; // For left most digit
-}
-
-void Number_Handler(int8_t current_pressed){
-	int c=0;
-	if(c<4){
-		Updated_Number = Number_On_Display * 10 + current_pressed;
-	}
-	c++;
-	Number_Display(Updated_Number);
-}
-
-//..................................................................................
-
+// Input Handling and Displaying
 void Set_All_Blank(void){//Setting all blank
 	for(int i=0; i<4; i++){
 		Disp_Number[i] = BLANK_DIGIT;
@@ -179,6 +156,45 @@ void Show_DLC(void){
 	Disp_Number[1] = SEG_L; // Limit
 	Disp_Number[2] = SEG_C; // Crossed
 	Disp_Number[3] = BLANK_DIGIT;
+}
+
+//Displaying in 4-7 Segment Displays
+void Number_Display(int16_t number_to_display){
+
+	if(number_to_display > 9999){
+		Show_DLC(); // Number bigger than 4 digit, will show display limit crossed
+		return;
+	}
+
+	Disp_Number[0] = (number_to_display >= 1000) ? Digit_Hex[(number_to_display/1000) % 10] : BLANK_DIGIT; // For left most digit
+	Disp_Number[1] = (number_to_display >= 100) ? Digit_Hex[(number_to_display/100) % 10] : BLANK_DIGIT;
+	Disp_Number[2] = (number_to_display >= 10) ? Digit_Hex[(number_to_display/10) % 10] : BLANK_DIGIT;
+	Disp_Number[3] = Digit_Hex[number_to_display % 10]; // For the last array index, it will just keep the remainder hex value
+}
+
+void Refresh_7Seg_Multiplex(void){
+
+	for(int d=0; d<4; d++){
+		//Turning all digit pins low initially | Our module states that Digit on = VCC && Segment on = VCC, so after setting the digit pin we will get output, if reset no output
+		for(int i=0; i<4; i++){
+			HAL_GPIO_WritePin(digitPorts[i], digitPins[i], GPIO_PIN_RESET);
+		}
+
+		uint8_t The_Binary_Val = Disp_Number[d]; // the d position value of Disp_Number is the hex value we kept earlier, and hex=binary(for computer checking)
+		for(int masking_bit=0; masking_bit<8; masking_bit++){
+			if((The_Binary_Val & (1 << masking_bit)) != 0){ // This is bit masking, ex: when masking_bit=0, it creates a mask with a 1 and with bitwise AND
+				//it isolates the 0th position of the binary value and checks, with the loop it checks all values from 0-7th position of the binary value
+				HAL_GPIO_WritePin(segPorts[masking_bit], segPins[masking_bit], GPIO_PIN_SET);
+				//if the bit is 1, then turn on the corresponding segment
+			} else {
+				HAL_GPIO_WritePin(segPorts[masking_bit], segPins[masking_bit], GPIO_PIN_RESET);
+				// if the bit is 0, then turn off the corresponding segment
+			}
+		}
+
+		HAL_GPIO_WritePin(digitPorts[d], digitPins[d], GPIO_PIN_SET); // Turning on each digit pins for 2ms and it will turn on that specific digit display for 2ms
+		HAL_Delay(2); // Waiting 2 ms for the next refresh
+	}
 }
 
 /* USER CODE END 0 */
@@ -225,10 +241,7 @@ int main(void)
   {
 	  uint8_t key = Scan_Keypad();
 	  if(key !='F'){
-//		  sprintf((char *)MSG, "Pressed Button Position: %d\r\n", key);
-//		  HAL_UART_Transmit(&huart1, (uint8_t*)MSG, strlen((char *)MSG), 100);
-
-		  Number_Handler(key);
+		  Refresh_7Seg_Multiplex(); // It keeps refreshing the display
 	  }
     /* USER CODE END WHILE */
 
