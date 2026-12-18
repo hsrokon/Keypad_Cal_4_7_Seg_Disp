@@ -100,7 +100,12 @@ int8_t Cal_Val[16]={ // For calculation
 
 uint8_t Disp_Number[4] = {BLANK_DIGIT, BLANK_DIGIT, BLANK_DIGIT, BLANK_DIGIT}; // Array full of blank digit initially, from 0-3rd position
 
-
+// Calculation Variables
+uint16_t First_Part_Number = 0;
+uint16_t Current_Number = 0;
+uint8_t Digit_Count = 0;
+int8_t Active_Operator = 0;
+uint8_t Second_Part = 0;
 
 /* USER CODE END PV */
 
@@ -180,7 +185,7 @@ void Refresh_7Seg_Multiplex(void){
 			HAL_GPIO_WritePin(digitPorts[i], digitPins[i], GPIO_PIN_RESET);
 		}
 
-		uint8_t The_Binary_Val = Disp_Number[d]; // the d position value of Disp_Number is the hex value we kept earlier, and hex=binary(for computer checking)
+		uint8_t The_Binary_Val = Disp_Number[d]; // the d position value of Disp_Number is the hex value we kept earlier, and hex is just a compact way to write the same 8 bit binary stored in memory
 		for(int masking_bit=0; masking_bit<8; masking_bit++){
 			if((The_Binary_Val & (1 << masking_bit)) != 0){ // This is bit masking, ex: when masking_bit=0, it creates a mask with a 1 and with bitwise AND
 				//it isolates the 0th position of the binary value and checks, with the loop it checks all values from 0-7th position of the binary value
@@ -194,6 +199,45 @@ void Refresh_7Seg_Multiplex(void){
 
 		HAL_GPIO_WritePin(digitPorts[d], digitPins[d], GPIO_PIN_SET); // Turning on each digit pins for 2ms and it will turn on that specific digit display for 2ms
 		HAL_Delay(2); // Waiting 2 ms for the next refresh
+	}
+}
+
+//Calculation
+void Calculation(uint8_t Pressed_Position){
+	int16_t Value = Cal_Val[Pressed_Position];
+
+	if(Value==CLR_KEY){ // Clearing if pressed clear/AC
+		First_Part_Number = 0;
+		Current_Number = 0;
+		Digit_Count = 0;
+		Active_Operator = 0;
+		Second_Part = 0;
+		Set_All_Blank();
+		return;
+	}
+
+	//Preparing the full number and showing on display
+	if(Value >= 0 && Value <= 9){
+		if(Digit_Count<4){ // Ignoring extra digits if digit count is 4, keeping only the first 4 typed digits
+			Current_Number = (uint16_t)(Current_Number * 10 + (uint16_t)Value);
+			Digit_Count++;
+			Number_Display(Current_Number); //Showing the updated number
+		}
+		return;
+	}
+
+	//Saving first part number and showing the operator on display
+	if(Value==OP_ADD || Value== OP_SUB || Value == OP_MUL || Value==OP_DIV){
+		First_Part_Number = Current_Number;
+		Current_Number = 0;
+		Digit_Count = 0;
+		Second_Part = 1;
+
+		if(Value==OP_ADD) Show_Symbol_Right(SEG_PLUS);
+		else if(Value==OP_SUB) Show_Symbol_Right(SEG_MINUS);
+		else if(Value==OP_MUL) Show_Symbol_Right(SEG_MUL);
+		else Show_Symbol_Right(SEG_DIV);
+		return;
 	}
 }
 
@@ -241,8 +285,10 @@ int main(void)
   {
 	  uint8_t key = Scan_Keypad();
 	  if(key !='F'){
-		  Refresh_7Seg_Multiplex(); // It keeps refreshing the display
+		  Calculation(key); // Sending the current pressed position for calculation
 	  }
+	  Refresh_7Seg_Multiplex(); // It keeps refreshing the display
+
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
