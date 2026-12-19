@@ -1,8 +1,8 @@
 # **Keypad Calculator with 4-Digit 7-Segment Display**
 
-*This was a course(Microprocessor and Interfacing Theory) project, so I have to used HAL library(teaches in the course) rather than my usual repositories with "Bare-Metal/Register Level" code*
+*This was a course(Microprocessor and Interfacing Theory) project, so I have to used HAL library(teaches in the course) rather than my usual repositories with "Bare-Metal/Register Level" code.*
 
-##Below are some Images and Screenshots of the Harware Prototype, CubeMX Configuration and Terminal Logs via UART
+## Below are some Images and Screenshots of the Hardware Prototype, CubeMX Configuration and Terminal Logs via UART.
 
 ### The Keypad and Display Module (Active)
 ![Output Look](Screenshots/Keypad_and_Display0.jpeg)
