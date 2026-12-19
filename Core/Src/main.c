@@ -83,6 +83,7 @@ uint8_t Digit_Hex[11] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0
 #define SEG_D 		0x5E // d = Display
 #define SEG_L 		0x38 // L = Limit
 #define SEG_C 		0x39 // C = Crossed
+#define SEG_U 		0x3E // U = Un for Undefined
 
 // Calculation Part
 #define OP_ADD (-1) // OP=Operator
@@ -231,6 +232,7 @@ void Calculation(uint8_t Pressed_Position){
 		First_Part_Number = Current_Number;
 		Current_Number = 0;
 		Digit_Count = 0;
+		Active_Operator = Value;
 		Second_Part = 1;
 
 		if(Value==OP_ADD) Show_Symbol_Right(SEG_PLUS);
@@ -239,6 +241,36 @@ void Calculation(uint8_t Pressed_Position){
 		else Show_Symbol_Right(SEG_DIV);
 		return;
 	}
+
+	//Final calculation
+	 if(Value==EQ_KEY && Second_Part){
+		 int32_t Result = 0;
+
+		 if(Active_Operator==OP_ADD) Result = First_Part_Number + Current_Number;
+		 else if(Active_Operator==OP_SUB) Result = First_Part_Number - Current_Number;
+		 else if(Active_Operator==OP_MUL) Result = (int32_t) First_Part_Number * (int32_t) Current_Number;//int16_t*int16_t, can still stay 16 bit or can confuse compiles, where int32_t*int32_t forces a 32 bit multiplication and no wrapping
+		 else if(Active_Operator==OP_DIV) Result = (Current_Number!=0)? First_Part_Number / Current_Number : -7;
+
+		 if(Result>9999) {
+			 Show_DLC();
+			 Current_Number=0;
+		 }else if(Result<0 && Result != (-7)){
+			 Current_Number=0;
+			 Number_Display(Current_Number); // Showing number below zero is increasing code complexity, yet certainly do-able, but we are avoiding now
+		 }else if(Result==(-7)){
+			 Current_Number=0;
+			 Show_Symbol_Right(SEG_U);
+		 }else{
+			 Current_Number= Result;
+			 Number_Display(Current_Number);
+		 }
+
+		 //Re-purposing & resetting variables for next calculation
+		 First_Part_Number=Result; // So it can be immediately used for next calculation
+		 Digit_Count=0;
+		 Active_Operator=0;
+		 Second_Part=0;
+	 }
 }
 
 /* USER CODE END 0 */
