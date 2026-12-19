@@ -107,6 +107,7 @@ uint16_t Current_Number = 0;
 uint8_t Digit_Count = 0;
 int8_t Active_Operator = 0;
 uint8_t Second_Part = 0;
+uint8_t Is_Undefined = 0;
 
 /* USER CODE END PV */
 
@@ -129,7 +130,7 @@ uint8_t Scan_Keypad(void){
 		// Checking each row
 		for(int row=0; row<4; row++){
 			if(HAL_GPIO_ReadPin(rowPorts[row], rowPins[row])==GPIO_PIN_RESET){
-				HAL_Delay(40);
+				HAL_Delay(50); // For Debouncing
 				if(HAL_GPIO_ReadPin(rowPorts[row], rowPins[row])==GPIO_PIN_RESET){
 					//Resetting column after button high
 					HAL_GPIO_WritePin(colPorts[col], colPins[col], GPIO_PIN_SET);
@@ -213,6 +214,7 @@ void Calculation(uint8_t Pressed_Position){
 		Digit_Count = 0;
 		Active_Operator = 0;
 		Second_Part = 0;
+		Is_Undefined = 0;
 		Set_All_Blank();
 		return;
 	}
@@ -245,28 +247,35 @@ void Calculation(uint8_t Pressed_Position){
 	//Final calculation
 	 if(Value==EQ_KEY && Second_Part){
 		 int32_t Result = 0;
+		 Is_Undefined = 0;
 
 		 if(Active_Operator==OP_ADD) Result = First_Part_Number + Current_Number;
 		 else if(Active_Operator==OP_SUB) Result = First_Part_Number - Current_Number;
-		 else if(Active_Operator==OP_MUL) Result = (int32_t) First_Part_Number * (int32_t) Current_Number;//int16_t*int16_t, can still stay 16 bit or can confuse compiles, where int32_t*int32_t forces a 32 bit multiplication and no wrapping
-		 else if(Active_Operator==OP_DIV) Result = (Current_Number!=0)? First_Part_Number / Current_Number : -7;
+		 else if(Active_Operator==OP_MUL) Result = (int32_t) First_Part_Number * (int32_t) Current_Number;//uint16_t*uint16_t, can still stay 16 bit or can confuse compiles, where int32_t*int32_t forces a 32 bit multiplication and no wrapping
+		 else if(Active_Operator==OP_DIV){
+			if(Current_Number!=0) Result = First_Part_Number / Current_Number;
+			else Is_Undefined = 1;
+		 }
 
-		 if(Result>9999) {
-			 Show_DLC();
+		 if(Is_Undefined){
 			 Current_Number=0;
-		 }else if(Result<0 && Result != (-7)){
+			 First_Part_Number = 0;
+			 Show_Symbol_Right(SEG_U);//Showing Undefined
+		 }else if(Result>9999) {
+			 Show_DLC(); //Showing display limit crossed
+			 First_Part_Number =0;
 			 Current_Number=0;
+		 }else if(Result<0){
+			 Current_Number=0;
+			 First_Part_Number = 0;
 			 Number_Display(Current_Number); // Showing number below zero is increasing code complexity, yet certainly do-able, but we are avoiding now
-		 }else if(Result==(-7)){
-			 Current_Number=0;
-			 Show_Symbol_Right(SEG_U);
 		 }else{
 			 Current_Number= Result;
+			 First_Part_Number =Result; // So it can be immediately used for next calculation
 			 Number_Display(Current_Number);
 		 }
 
-		 //Re-purposing & resetting variables for next calculation
-		 First_Part_Number=Result; // So it can be immediately used for next calculation
+		 //Resetting variables for next calculation
 		 Digit_Count=0;
 		 Active_Operator=0;
 		 Second_Part=0;
@@ -293,8 +302,6 @@ int main(void)
 
   /* USER CODE BEGIN Init */
 
-  volatile uint16_t Num_Input=0;
-
   /* USER CODE END Init */
 
   /* Configure the system clock */
@@ -315,10 +322,15 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
+	  static uint8_t Previous_Key = 'F'; //Static, so this variable does not get reset on while loop iterations, & remebers last pressed digit
 	  uint8_t key = Scan_Keypad();
-	  if(key !='F'){
+	  if(key !='F' && key != Previous_Key){ //If pressed, it will be "key==Previous_Key", Calculation() will not be called, and same number will not be displayed multiple time in a single press
 		  Calculation(key); // Sending the current pressed position for calculation
+		  sprintf((char *)MSG, "Pressed Button Position: %d\r\n", key);
+		  HAL_UART_Transmit(&huart1, (uint8_t*)MSG, sizeof(MSG), 100);
 	  }
+
+	  Previous_Key=key; //When released, Scan_Keypad() returns 'F', then on the next press if same number is pressed, it will show that number, since it fulfills "if" block requirement
 	  Refresh_7Seg_Multiplex(); // It keeps refreshing the display
 
     /* USER CODE END WHILE */
