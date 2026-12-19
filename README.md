@@ -1,4 +1,4 @@
-# **Keypad Calculator with 4 7-Segment Displays**
+# **Keypad Calculator with 4-Digit 7-Segment Display**
 
 *This was a course(Microprocessor and Interfacing Theory) project, so I have to used HAL library(teaches in the course) rather than my usual repositories with "Bare-Metal/Register Level" code*
 
@@ -7,10 +7,10 @@
 ### The Keypad and Display Module (Active)
 ![Output Look](Screenshots/Keypad_and_Display0.jpeg)
 
-### The Operator on Display
+### The Multiplication Operator on Display(H-Shaped X)
 ![The Multiplication Operator on Display](Screenshots/Multiplication_Symbol.jpeg)
 
-### 4 Digit Overflow Display Output
+### Showing Display Limit Crossed(dLC), if result is more than 4 Digit
 ![Showing DLC = Display Limit Crossed, if the result is more than 4 Digit](Screenshots/DLC.jpeg)
 
 ### Initial all button input test
@@ -19,8 +19,7 @@
 ### Position Log, while doing calculation
 ![It logs the current pressed button via UART](Screenshots/Position_Logging_While_Calculation.png)
 
-
-### Pin Configuration (CubeMX)
+### Pin Configuration for Keypad and Display Module (CubeMX)
 ![It shows the pin configuration for the Keypad and the Display Module](Screenshots/Pin_Configurations.png)
 
 
